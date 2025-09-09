@@ -1,0 +1,60 @@
+name: PressOne Call Logs Automation
+
+on:
+  # Run every hour
+  schedule:
+    - cron: '0 * * * *'  # At minute 0 of every hour
+  
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  download-call-logs:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm install
+    
+    - name: Install Playwright browsers
+      run: npx playwright install --with-deps chromium
+    
+    - name: Run PressOne Call Logs Test
+      run: npx playwright test tests/download_call_logs_pressone.spec.js
+      env:
+        # Add any environment variables if needed
+        CI: true
+    
+    - name: Upload test results
+      uses: actions/upload-artifact@v4
+      if: always()  # Upload even if test fails
+      with:
+        name: playwright-report-${{ github.run_number }}
+        path: |
+          playwright-report/
+          test-results/
+        retention-days: 7
+    
+    - name: Upload screenshots on failure
+      uses: actions/upload-artifact@v4
+      if: failure()
+      with:
+        name: screenshots-${{ github.run_number }}
+        path: test-results/*/
+        retention-days: 3
+
+    # Optional: Send notification on failure
+    - name: Notify on failure
+      if: failure()
+      run: |
+        echo "Call logs automation failed at $(date)"
+        echo "Check the artifacts for details"
